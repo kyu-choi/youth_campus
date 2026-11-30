@@ -1,5 +1,7 @@
 # 청춘캠퍼스 보안 감사 보고서
 
+> Phase 1-1 상태(2026-12-01): 최종 운영 migration을 적용하고 postflight를 통과했다. Security Advisor ERROR는 2→0, WARN은 6→4다. 전체 결과·권한 비교·SQL·복구는 [PHASE1_1_ACCESS_PRIVACY.md](PHASE1_1_ACCESS_PRIVACY.md)에 있다. 아래 S-01~S-13의 최초 발견 사항은 적용 전 기준이며 후기 본인 인증 등 잔여 위험은 계속 남는다.
+
 ## 1. 감사 범위와 현재 보호 상태
 
 기준은 커밋 `adb0691`과 2026-11-30 운영 Supabase 읽기 전용 메타데이터다. 실제 개인정보 행과 Storage 객체 내용은 조회하지 않았다. Cloudflare/GitHub/Supabase 계정 구성원은 도구 권한이 없어 확인하지 못했다.
@@ -164,3 +166,31 @@ storage.objects INSERT for application-files
 9. 보안 수정 후 Supabase security/performance advisors와 역할별 contract test를 다시 실행한다.
 
 이번 문서는 취약성 분석만 수행했으며 원격 정책, 권한, Auth, Storage, 데이터는 변경하지 않았다.
+
+## 7. Production Phase 1-1 적용 후 확인(2026-12-01)
+
+사용자 최종 승인으로 원본 migration 한 파일을 적용하고 postflight를 통과했다. Advisor는 View ERROR2→0, WARN6→4(공개 RPC anon1/authenticated1·관리자 판별 authenticated1·leaked password protection1)다. invoker·함수 effective EXECUTE·column allowlist·관리자 RLS·false/4정책을 metadata로 확인했다. 실제 개인정보 조회·운영 JWT 쓰기 시험은 하지 않았다.
+
+후기 본인 인증·payload/파일 검증·Storage lifecycle·관리자 UUID/MFA와 계정 회수 등은 남아 있다. 프런트 배포와 검증 결과는 [Phase 보고서](PHASE1_1_ACCESS_PRIVACY.md)를 따른다.
+
+## 6. Phase 1-1 로컬 개선 및 잔여 위험
+
+| 발견 | 로컬 개선 / 운영 적용 후 기대 | 현재 운영 상태 |
+|---|---|---|
+| S-01, S-07 | 두 View invoker, 민감 View anon 철회, 공개 최소 projection RPC와 후기 코드 전환 | DB 적용·postflight 통과, 프런트 배포는 최신 Phase 기록 참조 |
+| S-03 | cleanup invoker + PUBLIC/웹 EXECUTE 철회; postgres cron과 service_role만 유지 | 운영 적용·권한 확인 완료 |
+| S-04 | 신청 INSERT column allowlist와 프런트 상태값 제거. false와 restrictive 정책 유지 | DB 적용; 재개 금지 |
+| S-05 | table/column ACL 동시 정리; 불필요한 DELETE/TRUNCATE/TRIGGER/REFERENCES/MAINTAIN 철회 | 운영 적용·postflight 통과 |
+| S-06 | event trigger 웹/service_role EXECUTE 철회, owner와 event trigger 유지 | 운영 적용·권한 확인 완료 |
+| S-12 일부 | admin 검사에 uid 존재 확인, pg_catalog search_path, 기존 RLS 의존 유지 | 운영 적용; UUID/MFA 전환 제외 |
+| S-02 | 공개 개인 snapshot 입력 권한 축소 및 브라우저 payload 로그 제거 | 본인 인증/선택 위조 위험은 계속 Critical, Phase 1-2 |
+
+공개 RPC의 참가번호/성별/참가자 UUID는 활성 날짜를 알면 누구나 열람 가능한 의도된 최소 계약이다. 다른 **활성** 행사도 조회할 수 있으며 접근 토큰이나 본인 확인으로 오해하면 안 된다. 기존 개인정보 View와 base table은 일반 사용자에게 차단된다. 공개 경로를 완전히 비공개로 전환하는 작업은 Phase 1-2 인증 설계와 함께 수행한다.
+
+`get_review_participants`는 공개 SELECT projection을 위해 제한적으로 definer를 유지한다. advisor의 [익명 definer 실행 경고](https://supabase.com/docs/guides/database/database-linter?lint=0028_anon_security_definer_function_executable)는 새 공개 함수에 남을 수 있다. [인증 사용자 definer 실행 경고](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable)도 관리자 판별 함수와 이 RPC에 남을 수 있으므로 자동으로 모든 경고가 사라졌다고 판정하지 않는다. 운영 적용 후 실제 advisor 확인이 필요하다.
+
+추가 확인: public default ACL이 postgres/supabase_admin이 만드는 미래 객체에도 넓은 웹 권한을 부여한다. 플랫폼 공통 default 변경은 이번 범위에서 제외했으며 새 객체마다 명시적 REVOKE가 필요하다. 운영 cron은 실제 활성/postgres owner로 확인했지만 최근 성공 로그·삭제 결과·Storage 정합성은 조회하지 않았다. 원격 로그에는 개인정보가 포함될 수 있어 이번에는 조회하지 않았다.
+
+최종 검증에서 공개 RPC에 행사 관계 일치 조건이 없고 참가번호가 자유 text라는 추가 위험을 확인했다. 최종 SQL에 신청/참가자 date_id 일치와 `남자 N번`/`여자 N번`(1~999) 형식 제한을 추가했다. 형식 밖 개인정보는 공개하지 않으며 기존 데이터는 변경하지 않는다. 운영 호환성은 사용자 실행 집계 8개 카운트 0을 근거로 현재 전처리가 불필요하다고 판단한다. 현재 활성 selected 대상이 없으므로 미래 번호·행사 관계 호환성을 보증하지 않는다. 행 번호와 UUID의 외부 연결 가능성, 후기 사칭 위험은 남아 있다. guard는 실제 정책 정의/역할, Storage RLS와 owner 등을 검사하고 postflight는 전체 column ACL/PUBLIC EXECUTE를 확인한다.
+
+사용자 승인으로 독립 DEV에 baseline과 최종 Phase 1-1을 적용하고 실제 Auth 로그인/refresh, 사용자 JWT PostgREST/Storage/signed URL, Chrome 관리자 상태 저장/participant UPSERT/후기 상호 매칭을 통과했다. DEV Security Advisor는 ERROR 0, 의도된 definer WARN 2종(총 3건), private sentinel의 RLS deny-all INFO 1건이다. 익명/일반 사용자 cleanup EXECUTE=false는 effective privilege로 확인했고 삭제 함수를 수동 호출하지 않았다. 실패한 테스트 도구의 필수 선택/기본 필터 처리를 보완했으며 제품·정책·guard는 완화하지 않았다. 테스트 계정/파일은 정리하고 성공 실행의 합성 DB fixture만 유지했다. 운영은 미적용이며 별도 승인·최신 preflight·백업/배포 확인 후 진행할 수 있다. 상세 결과·잔여 위험·명령은 기존 [Phase 1-1 보고서](PHASE1_1_ACCESS_PRIVACY.md)의 최신 DEV 절을 따른다.

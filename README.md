@@ -22,13 +22,16 @@
 
 ## 로컬 실행
 
-파일 직접 열기보다 repository root에서 로컬 HTTP server를 사용합니다.
+개발 검증은 별도 DEV 프로젝트 `youth-campus-dev`(`byxpuzwamddaemzdquwu`)를 사용합니다. 운영 `public/` 설정을 수정하지 않고 테스트용 복사본을 생성합니다.
 
 ```powershell
-python -m http.server 8080 --directory public
+python supabase/development/dev-tools.py --project-id byxpuzwamddaemzdquwu prepare-public
+python supabase/development/dev-tools.py --project-id byxpuzwamddaemzdquwu serve
 ```
 
-브라우저에서 `http://localhost:8080/`을 열고 네 페이지와 개발자 도구 console을 확인합니다. 운영 Supabase에 연결된 설정이므로 실제 제출·관리자 변경은 테스트하지 않습니다.
+개발 주소는 `http://127.0.0.1:8081/`입니다. DEV DB baseline과 Phase 1-1은 사용자 승인으로 적용했습니다. Production에도 2026-12-01 Phase 1-1 DB migration을 적용하고 postflight를 통과했습니다. 실제 Auth·Storage 테스트, 운영 배포 상태와 재실행·정리 방법은 [Phase 보고서](docs/PHASE1_1_ACCESS_PRIVACY.md)를 확인합니다. 기본 도구는 Python 표준 모듈을 사용하고, 선택적 실제 브라우저 검증에는 로컬 Playwright/Chrome이 필요합니다.
+
+운영 정적 화면만 확인할 때는 `python -m http.server 8080 --directory public`을 사용할 수 있습니다. 이 경로는 운영 Supabase에 연결되므로 실제 제출·관리자 변경 테스트에는 사용하지 않습니다.
 
 ## Repository 구조
 

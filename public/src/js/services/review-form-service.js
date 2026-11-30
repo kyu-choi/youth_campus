@@ -7,11 +7,10 @@ window.CheongchunCampus.services.submitReview =
     const client = window.CheongchunCampus.services.getSupabaseClient();
 
     if (!client) {
-      console.info("Supabase disabled. Review payload:", payload);
       return { stored: false };
     }
 
-    const participantContext = await getReviewParticipantContext(client, payload);
+    const participantContext = await getReviewParticipantContext(payload);
     const enrichedPayload = {
       ...payload,
       ...participantContext.payload,
@@ -24,11 +23,8 @@ window.CheongchunCampus.services.submitReview =
         date_id: payload.date_id || null,
         event_date: payload.event_date,
         reviewer_participant_id: participantContext.reviewer?.id || null,
-        reviewer_submission_id: participantContext.reviewer?.submission_id || null,
-        reviewer_name: participantContext.reviewer?.name || payload.name,
-        reviewer_nickname: participantContext.reviewer?.nickname || null,
-        invite_kakao_id:
-          participantContext.reviewer?.kakao_id || payload.invite_kakao_id,
+        reviewer_name: payload.name,
+        invite_kakao_id: payload.invite_kakao_id,
         participant_gender: payload.participant_gender,
         participant_number: payload.participant_number,
         overall_satisfaction: payload.overall_satisfaction,
@@ -36,19 +32,10 @@ window.CheongchunCampus.services.submitReview =
         has_after_interest: payload.has_after_interest,
         first_choice: payload.first_choice,
         first_choice_participant_id: participantContext.choices.first?.id || null,
-        first_choice_name: participantContext.choices.first?.name || null,
-        first_choice_nickname: participantContext.choices.first?.nickname || null,
-        first_choice_kakao_id: participantContext.choices.first?.kakao_id || null,
         second_choice: payload.second_choice,
         second_choice_participant_id: participantContext.choices.second?.id || null,
-        second_choice_name: participantContext.choices.second?.name || null,
-        second_choice_nickname: participantContext.choices.second?.nickname || null,
-        second_choice_kakao_id: participantContext.choices.second?.kakao_id || null,
         third_choice: payload.third_choice,
         third_choice_participant_id: participantContext.choices.third?.id || null,
-        third_choice_name: participantContext.choices.third?.name || null,
-        third_choice_nickname: participantContext.choices.third?.nickname || null,
-        third_choice_kakao_id: participantContext.choices.third?.kakao_id || null,
         choice_reason: payload.choice_reason,
         good_points: payload.good_points,
         improvement_points: payload.improvement_points,
@@ -101,11 +88,9 @@ window.CheongchunCampus.services.getReviewParticipants =
       return [];
     }
 
-    const { data, error } = await client
-      .from("event_participant_public")
-      .select("id,date_id,submission_id,participant_number,nickname,name,kakao_id,gender")
-      .eq("date_id", dateId)
-      .order("participant_number", { ascending: true });
+    const { data, error } = await client.rpc("get_review_participants", {
+      p_date_id: dateId,
+    });
 
     if (error) {
       throw error;
@@ -116,7 +101,7 @@ window.CheongchunCampus.services.getReviewParticipants =
       .map(normalizeParticipant);
   };
 
-async function getReviewParticipantContext(client, payload) {
+async function getReviewParticipantContext(payload) {
   const participants = await window.CheongchunCampus.services.getReviewParticipants(
     payload.date_id
   );
@@ -146,11 +131,7 @@ async function getReviewParticipantContext(client, payload) {
 function normalizeParticipant(participant) {
   return {
     id: participant.id,
-    submission_id: participant.submission_id,
     participant_number: participant.participant_number || "",
-    nickname: participant.nickname || "",
-    name: participant.name || "",
-    kakao_id: participant.kakao_id || "",
     gender: participant.gender || "",
   };
 }

@@ -1,5 +1,7 @@
 # 청춘캠퍼스 데이터베이스 통합 설계 명세
 
+> Phase 1-1 상태(2026-12-01): Production에 최종 migration 한 파일을 적용하고 postflight·Security Advisor ERROR 0을 확인했다. 아래 최초 조사 스키마/권한은 **적용 전 기준선**이며 최신 권한은 이 문서 마지막 운영 반영 절과 [Phase 1-1 결과](PHASE1_1_ACCESS_PRIVACY.md)를 따른다. 기존 데이터·테이블·컬럼·Storage·cron은 변경하지 않았다.
+
 ## 1. 조사 원칙
 
 - 운영 Supabase에서는 schema, constraint, index, policy, grant, function/view 정의, bucket 설정만 읽었다.
@@ -529,3 +531,40 @@ Phase 4에서 다음은 결과를 count만 반환하도록 수행한다.
 - retention_due 초과 DB/Storage count
 
 개인정보 원문, object path 전체, 연락처, 이름은 감사 출력과 CI artifact에 남기지 않는다.
+
+## 10. Phase 1-1 적용 예정 계약
+
+- 마이그레이션: [`20261130115736_phase1_1_access_privacy.sql`](../supabase/migrations/20261130115736_phase1_1_access_privacy.sql). Supabase CLI 3.4.0 `migration new`로 생성했으며 기존 16개 migration은 수정하지 않았다.
+- `event_participant_public`의 기존 컬럼은 유지하되 `security_invoker=true`, anon 접근 철회, authenticated SELECT+기존 관리자 RLS로 제한한다. 일반 authenticated 사용자는 행을 볼 수 없다. 원본 신청/참가자 RLS는 완화하지 않는다.
+- 공개 후기는 `get_review_participants(p_date_id uuid)` RPC로 활성 행사·selected·신청/참가자 행사 일치·안전한 번호 형식을 만족하는 참가자의 `id/participant_number/gender`만 조회한다. 참가번호는 현재 폼 예시인 `남자 N번`/`여자 N번`(N=1~999) 전체 일치만 공개하며 임의 이름·전화·ID/추가 문구를 반환하지 않는다. 원본 값은 수정하지 않는다. 개인정보 snapshot, nickname, submission UUID는 반환하지 않는다. 참가자 UUID는 기존 후기 FK 호환에 필요하다. 실제 운영 번호 형식과 행사 관계는 행 미조회로 미검증이며 다른 형식/불일치는 공개 목록에서 제외된다.
+- RPC는 공개 projection만 허용하는 의도적인 SECURITY DEFINER 예외다. 고정 `pg_catalog` search_path, 정적 SELECT, 완전 수식된 base table, 명시적 anon/authenticated EXECUTE를 사용한다. 참가자 신원 인증은 제공하지 않는다.
+- `review_event_dates`는 invoker View로 바꾸고 active dates SELECT 정책에 authenticated를 추가한다. 비활성 행은 관리자만 조회한다.
+- `delete_expired_rejected_submissions`는 invoker로 전환하고 PUBLIC/anon/authenticated 실행권한을 철회한다. 운영 `cron.job`의 활성 job 1은 `postgres`, `20 3 * * *`, 기존 cleanup 호출임을 재확인했다. schedule과 본문은 변경하지 않는다. service_role/owner 경로만 유지한다.
+- `is_application_admin`은 OID/boolean RPC 계약과 이메일 allowlist를 유지한다. `auth.uid() IS NOT NULL`, active/email 확인, `search_path=pg_catalog`로 보강한다. admin_users SELECT 정책의 재귀를 피하려고 definer는 유지한다. UUID 식별 전환은 이번 범위가 아니다.
+- `rls_auto_enable`의 웹/service_role EXECUTE는 철회한다. postgres owner, `ensure_rls`, 함수 본문과 자동 RLS 동작은 보존한다.
+- 6개 테이블과 두 View에서 PUBLIC/anon/authenticated의 table 및 column ACL을 함께 초기화한 뒤 필요한 권한만 부여한다. DELETE/TRUNCATE/TRIGGER/REFERENCES/MAINTAIN은 웹 역할에서 제거한다. 관리자 신청 UPDATE는 기존 운영 컬럼과 AI 파일 metadata로 한정한다.
+- 공개 신청 INSERT는 입력 컬럼 allowlist만 허용한다. payment/selection/matching/admin_note 등 운영값과 id/created_at은 지정할 수 없다. 기존 default를 사용하며 1:1 matching NULL은 기존 관리자 UI에서 unmatched로 해석한다. 기존 행은 바뀌지 않는다.
+- 신규 후기의 reviewer_name/invite_kakao_id는 본인 입력값이고 participant/choice FK·번호는 유지한다. 공개 클라이언트는 reviewer_submission_id와 타인 이름/닉네임/연락처 snapshot을 생성하지 않는다. 기존 snapshot은 보존하고 관리자만 읽는다.
+- `payload`와 후기 participant FK는 여전히 신뢰할 수 없는 공개 입력이다. 신원·동일 행사·중복·동의 검증은 Phase 1-2에 남는다. 파일 metadata 검증과 신청 재개도 완료 처리하지 않는다.
+- `application_open=false`, application/Storage의 4개 RESTRICTIVE 정책과 기존 Storage 파일은 보존한다. 운영 setting 값 자체는 이번 원격 메타데이터 조회 범위에서 읽지 않았으며, 적용 SQL의 사전 조건과 격리 테스트로 false를 확인한다.
+
+운영 history는 재조회에서도 빈 목록이었다. public schema의 postgres/supabase_admin 기본 ACL이 향후 테이블/함수에 넓은 권한을 재부여하는 점도 확인했다. 이번에는 기존 대상 객체를 명시적으로 축소하며 플랫폼 전체 default ACL은 변경하지 않는다. 새 객체는 매번 RLS/GRANT/EXECUTE를 검토해야 한다.
+
+운영 적용 전 최종 검증에서 migration의 guard를 보강했다. 전체 대상 RLS 정책 manifest(조건/role/명령/permissive), storage.objects RLS, owner/overload/role elevation, View 정의, cron, service_role 전제를 검사하며 false 설정 행을 FOR SHARE로 잠근다. 적용 후에는 모든 대상 컬럼의 SELECT/INSERT/UPDATE 상한과 PUBLIC/상속 EXECUTE까지 확인한다. 과거 16개 SQL은 수정하지 않았다. 기존 PostgreSQL/PostgREST 검증에 더해 사용자 승인 DEV에서 실제 Auth/Storage/Chrome 통합을 통과했다. 최신 실행 결과와 운영 적용 후 확인 범위는 Phase 보고서의 최신 DEV 절을 기준으로 한다.
+
+## 12. Production Phase 1-1 반영(2026-12-01)
+
+사용자 최종 승인 후 검증된 단일 migration을 COMMIT하고 preflight/postflight를 통과했다. 업무 테이블6개·컬럼110개·제약18개·index26개와 기존 행/파일을 보존했다. 두 View는 invoker이며 민감 participant View의 익명 접근을 철회했다. 공개 `get_review_participants(uuid)`는 id/participant_number/gender만 반환하고 활성·선정·같은 행사·안전한 번호 조건을 검증한다.
+
+cleanup은 invoker로 전환하고 PUBLIC/anon/authenticated EXECUTE를 철회했다. rls_auto_enable의 웹/service_role EXECUTE도 철회했다. table/column 권한·관리자 RLS·PUBLIC 상속은 운영 postflight로 확인했다. application_open=false·신청 차단4정책·cron을 유지했고 migration history는 생성/수정하지 않았다. Advisor ERROR0/WARN4다. 후기 인증·서버 payload 검증·회원/정규화/Storage lifecycle은 미구현이다. 프런트 배포와 실제 확인 결과는 [Phase 보고서](PHASE1_1_ACCESS_PRIVACY.md)를 따른다.
+
+## 11. 독립 DEV baseline(2026-11-30 당시 DEV 적용 완료·운영 적용 전)
+
+- PROD `zvyjsibehrbpcmeztkln`: PostgreSQL 17.6, 현재 6개 테이블/110개 실제 테이블 컬럼, View 2개, 함수 3개, 제약 18개, 인덱스 26개, 관련 정책 20개. migration history는 빈 목록이다. 이번에도 실제 행·사진·파일은 읽지 않았다.
+- DEV `byxpuzwamddaemzdquwu`: 초기 public 빈 상태를 확인한 뒤 사용자 승인으로 baseline과 최종 Phase 1-1을 적용했다. 6개 table/110개 컬럼/18개 제약/26개 index/20개 RLS 정책을 확인했다. PostgreSQL 17.12의 기본 `rls_auto_enable`/`ensure_rls`는 유지했고 운영의 오래된 본문으로 덮어쓰지 않았다. 실제 pg_cron과 private bucket도 구성했다.
+- [`dev-baseline.sql`](../supabase/development/dev-baseline.sql)은 운영 catalog의 table/column/default/PK/FK/CHECK/index/View/function/policy로 생성했다. nullable·중복·TEXT 날짜 등 기존 contract를 유지하며 운영 데이터나 과거 data UPDATE/DROP SQL을 포함하지 않는다. 물리적 dropped-column ordinal gap은 재현하지 않는다.
+- Auth/Storage 시스템 table/function/role은 생성·치환하지 않는다. 애플리케이션의 storage.objects 정책 7개와 private application-files 설정(10 MiB, MIME 제한 없음)만 추가한다. Storage 객체는 복사하지 않는다.
+- 의도적 안전 차이: 민감 participant View는 처음부터 invoker+웹 접근 철회, cleanup은 invoker+owner/service_role만 EXECUTE, 웹 ALL/DELETE/TRUNCATE/TRIGGER/REFERENCES/MAINTAIN은 복제하지 않는다. bootstrap 시 공개 application/review INSERT도 철회 상태이며 Phase 1-1이 allowlist를 부여한다. table/column의 업무상 최소 grant는 제공하되 취약한 원본 ACL 자체를 재현하는 실험은 하지 않는다. RLS 조건/역할/명령 20개는 운영과 같다.
+- baseline은 DEV private identity sentinel과 application_open=false 설정만 seed한다. 실제 DEV pg_cron extension/job을 생성하며 production과 같은 postgres owner/`20 3 * * *`/cleanup command로 guard를 충족한다. scheduler는 DEV 데이터만 대상으로 하고 만료 rejected fixture는 만들지 않는다. 수동 cleanup 실행은 테스트에 포함하지 않는다.
+- 운영 집계는 사용자가 실행하여 카운트 8개가 모두 0이었다고 보고했다. 별도 전처리는 하지 않는다. 현재 활성 selected 대상이 없다는 한계가 있어 미래 번호·행사 관계 호환성은 계속 검증한다.
+- sentinel/기존 preflight 통과 → 기존 최종 migration 한 파일 → postflight를 실제 DEV에서 통과했다. guard 제거·RLS 완화는 없었다. DEV history는 `20261130144608 youth_campus_dev_baseline`, `20261130144729 phase1_1_access_privacy`이며 운영 history는 변경하지 않았다. 실제 Auth/Storage 및 브라우저 결과·잔여 제한은 Phase 보고서의 최신 DEV 검증 절을 따른다.

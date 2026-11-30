@@ -70,6 +70,12 @@ Cloudflare Pages의 Build output directory는 `public`, Production branch는 `ma
 
 ## Supabase와 개인정보 규칙
 
+- 환경 식별: PROD=`zvyjsibehrbpcmeztkln`(기본 메타데이터 읽기 전용), DEV=`byxpuzwamddaemzdquwu`(`youth-campus-dev`). 모든 MCP 호출에 대상을 명시하고 원격 쓰기 전 `get_project`로 승인된 대상을 재확인한다. 기본 쓰기 대상은 DEV이며, Production 쓰기는 사용자의 명시적 운영 승인 범위에서만 허용한다. 승인된 ref와 다르면 즉시 중단한다.
+- DEV도 SQL 적용, Auth 계정·합성 데이터·파일 생성은 사용자 사전 승인 후 실행한다. 실행 플래그는 승인 자체가 아니다. 운영 행/파일/계정·migration history를 DEV에 복사하지 않는다.
+- 현재 DEV baseline/Phase 1-1은 승인 후 적용된 상태다. baseline을 재실행하거나 기존 DEV를 reset하지 않는다. 통합 테스트는 `--cleanup-transient`로 해당 실행의 계정·allowlist·파일만 정리하고 실행 ID로 구분한 합성 DB fixture를 유지한다. 최신 결과는 `docs/PHASE1_1_ACCESS_PRIVACY.md`를 따른다.
+- 재현 SQL과 도구는 `supabase/development/`를 사용한다. `supabase/tests/phase1-1-baseline.sql`의 Auth/Storage stub을 실제 Supabase에 적용하지 않는다. platform `auth`/`storage`/role과 기존 자동 RLS 함수는 덮어쓰지 않는다.
+- 개발 프런트는 `.cache/youth-campus-dev/public/` 복사본만 사용한다. 운영 `public/src/js/config/supabase-config.js`를 DEV로 바꾸지 않는다. DEV 서버 secret/DB 비밀번호를 채팅, 브라우저, Git, 로그에 남기지 않고 로컬 환경 변수/숨김 입력으로만 받는다.
+
 - 운영 DB 변경은 명시적 요청과 승인 없이는 하지 않는다. 분석 시 schema, policy, grant, function, View, index 같은 읽기 전용 메타데이터만 조회한다.
 - 실제 이름, 연락처, 카카오 ID, 사진, 신청 payload와 비밀번호를 조회·로그·문서화하지 않는다.
 - exposed schema table은 RLS와 최소 grant를 함께 설계한다. `TO authenticated`만으로 권한 부여가 끝났다고 보지 않는다.

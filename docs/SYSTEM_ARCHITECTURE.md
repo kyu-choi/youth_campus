@@ -121,6 +121,8 @@ flowchart TD
 
 ## 6. 기능별 현재 경계
 
+Phase 1-1의 로컬 변경은 공개 후기의 참가자 조회를 기존 View에서 `get_review_participants(p_date_id)` RPC로 전환한다. **운영은 아직 기존 경로**다. 적용 후 RPC는 참가자 ID/번호/성별만 반환하며, 개인정보는 기존 관리자 `application_submissions`/`review_submissions` 조회와 invoker 관리자 View 경로에 남는다. 신규 후기의 타인 개인정보 snapshot과 reviewer_submission_id는 생성하지 않는다. 관리자 화면은 기존 후기/신청 원본을 계속 사용하며 번호 기반 매칭 로직은 유지한다. 상세 계약과 배포 호환 조건은 [Phase 1-1 보고서](PHASE1_1_ACCESS_PRIVACY.md)를 참조한다.
+
 | 기능 | 관련 코드 | DB/외부 경계 |
 |---|---|---|
 | 랜딩 | site config, content service, hero/Instagram/links/contact renderer | 선택적 landing tables(운영에는 없음), site setting |
@@ -353,3 +355,20 @@ tests/
 - DB call 위치를 옮겨도 table/RPC contract가 바뀌면 DATABASE_DESIGN을 갱신한다.
 - 기능 권한이나 business rule이 바뀌면 PROJECT_GUIDELINES를 갱신한다.
 - 배포 대상 디렉터리를 바꿀 때에는 repository 이동과 Cloudflare 설정을 하나의 검증 가능한 변경으로 처리한다.
+
+Phase 1-1에서는 `supabase/tests/`(합성 schema/fixture/계약 및 mock 브라우저 검증), `supabase/verification/`(metadata 비교), `supabase/recovery/`(비공개 제한을 유지하는 containment SQL)를 추가한다. 이들은 `public/` 밖의 운영/검증 자료이며 배포 대상과 페이지 script 순서는 바뀌지 않는다.
+
+## 13. 독립 DEV 환경(사용자 승인으로 구축)
+
+| 환경 | Project ID / API origin | 프런트 / 권한 |
+|---|---|---|
+| PROD | `zvyjsibehrbpcmeztkln` / `https://zvyjsibehrbpcmeztkln.supabase.co` | 기존 `public/`와 Cloudflare. 기본 catalog 읽기 전용, 명시 승인 범위의 운영 변경만 허용. Phase 1-1 DB 적용 완료 |
+| DEV | `byxpuzwamddaemzdquwu` / `https://byxpuzwamddaemzdquwu.supabase.co` | `.cache/youth-campus-dev/public/`, localhost:8081. 승인된 합성 테스트만 허용 |
+
+`supabase/development/environment.json`은 DEV URL/ref/publishable key와 검토된 migration hash만 담는 비밀이 아닌 manifest다. `dev-tools.py prepare-public`은 기존 `public/`을 복사하고 config의 URL/key만 바꾼다. `.env`를 브라우저가 읽도록 변경하거나 새 runtime/library를 추가하지 않는다. 복사본 config는 localhost에서만 실행되며 도구는 복사본의 PROD URL/secret 혼입을 검사한다. `serve`는 검증한 복사본만 127.0.0.1에 제공한다. 현재 운영 public/ 설정과 script 순서는 바뀌지 않는다.
+
+`dev-baseline.sql`은 metadata 기반 신규 DEV bootstrap이며 과거 migration replay가 아니다. 실제 Auth/Storage 시스템은 DEV 프로젝트가 제공한다. private schema `youth_campus_dev.environment`는 SQL 적용 대상 확인용 sentinel이며 웹에 노출하지 않는다. SQL 단독으로 네트워크의 project ref를 인증할 수는 없으므로 MCP의 명시적 project_id 검증도 필수다. 운영처럼 이미 테이블이 있는 곳에서는 baseline의 빈 schema guard가 중단한다.
+
+`integration`은 Python stdlib HTTP로 실제 Auth 로그인/refresh와 사용자 JWT를 사용한다. DEV Admin API secret은 계정/합성 fixture 준비·정리에만 사용하고 권한 검증 요청에는 쓰지 않는다. secret은 로컬 환경 변수 또는 숨김 입력으로 받고 저장/출력/정적 제공하지 않는다. 모든 요청과 signed URL은 DEV origin만 허용하며 redirect를 따라가지 않는다. 원격 실행은 사용자 승인과 `--allow-dev-writes`가 모두 필요하다. DEV baseline/Phase 1-1은 적용했고 실제 API 검증 결과는 Phase 보고서에 기록한다.
+
+`--browser`는 기존 Playwright/Chrome으로 개발 복사본과 실제 DEV API를 연결한다. 계정 자격 증명은 자식 프로세스 stdin으로만 전달하고 server secret은 브라우저 프로세스에 상속하지 않는다. 로컬에 캐시한 실제 Supabase JS SDK를 사용하며 Auth/REST/Storage 응답을 mock하지 않는다. `--cleanup-transient`는 테스트가 실패해도 해당 실행의 Auth 계정·관리자 allowlist·PNG를 정리한다. 실행 ID가 있는 합성 DB 행은 향후 개발용 fixture로 구분하여 유지한다. 결과에는 비밀이나 signed URL을 저장하지 않는다.

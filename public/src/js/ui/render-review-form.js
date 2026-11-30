@@ -34,13 +34,7 @@ window.CheongchunCampus.ui.renderReviewForm =
         )
         .map((participant) => ({
           value: participant.participant_number,
-          label: [
-            participant.participant_number,
-            participant.nickname,
-            participant.name,
-          ]
-            .filter(Boolean)
-            .join(" / "),
+          label: participant.participant_number,
         }));
     }
 

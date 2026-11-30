@@ -46,8 +46,6 @@ window.CheongchunCampus.services.submitApplication =
         weight: toNullableNumber(payload.weight),
         smoking: payload.smoking,
         program_type: payload.program_type,
-        matching_status:
-          payload.program_type === "1:1 카톡 소개팅" ? "unmatched" : null,
         preferred_date: payload.preferred_date,
         companion_name: payload.companion_name,
         preferred_age: payload.preferred_age,
@@ -65,7 +63,6 @@ window.CheongchunCampus.services.submitApplication =
         employment_files:
           payloadWithFiles.uploaded_files?.employment_file_names || [],
         profile_photos: payloadWithFiles.uploaded_files?.profile_photo_names || [],
-        selection_status: "pending",
       });
 
     if (error) {

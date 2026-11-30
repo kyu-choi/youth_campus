@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "environment": "development",
+  "projectName": "youth-campus-dev",
+  "projectId": "byxpuzwamddaemzdquwu",
+  "url": "https://byxpuzwamddaemzdquwu.supabase.co",
+  "publishableKey": "sb_publishable_ylTrOWRWngSQYfAEhPWnJw_QWJFbXUd",
+  "productionProjectId": "zvyjsibehrbpcmeztkln",
+  "publicDirectory": ".cache/youth-campus-dev/public",
+  "localPort": 8081,
+  "phase1Migration": "supabase/migrations/20261130115736_phase1_1_access_privacy.sql",
+  "phase1Sha256": "11bf7be28f35811f0327207d60db3cd8ebb820d185df150b2c76264b84cf8716"
+}
