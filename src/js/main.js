@@ -47,15 +47,23 @@ function setupViewNavigation() {
 (async function bootstrap() {
   try {
     const elements = window.CheongchunCampus.dom.getLandingElements();
-    const content = await window.CheongchunCampus.services.getLandingContent();
+    const [content, applicationOpen] = await Promise.all([
+      window.CheongchunCampus.services.getLandingContent(),
+      window.CheongchunCampus.services.isApplicationOpen(),
+    ]);
 
     window.CheongchunCampus.ui.renderHero(content.hero, elements);
     window.CheongchunCampus.ui.renderInstagram(content.instagram, elements);
-    window.CheongchunCampus.ui.renderQuickLinks(content.quickLinks, elements);
+    window.CheongchunCampus.ui.renderQuickLinks(
+      content.quickLinks,
+      elements,
+      applicationOpen
+    );
     window.CheongchunCampus.ui.renderContact(content.contact, elements);
     window.CheongchunCampus.ui.renderApplicationForm(
       window.CheongchunCampus.config.applicationForm,
-      document.getElementById("application-form")
+      document.getElementById("application-form"),
+      applicationOpen
     );
     setupViewNavigation();
   } catch (error) {

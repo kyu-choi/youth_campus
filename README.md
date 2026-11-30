@@ -9,6 +9,7 @@
 
 - 랜딩 문구, 인스타그램 주소, 버튼 문구와 링크: `src/js/config/site-config.js`
 - Supabase 연결 정보와 테이블명: `src/js/config/supabase-config.js`
+- 소개팅 신청 활성화 여부: Supabase `site_settings` 테이블의 `application_open`
 - 관리자 신청자 확인/매칭 페이지: `admin.html`
 - 디자인 토큰과 페이지 스타일: `src/styles/`
 
@@ -74,6 +75,24 @@ set is_active = true,
 
 관리자 페이지는 `application_submissions` 테이블만 읽고 수정합니다.
 검색, 필터, 정렬, 상태 배지, 요약 카드, 입금상태/매칭상태/메모 수정, 남녀 매칭 저장을 지원합니다.
+
+## 소개팅 신청 활성화
+
+신청 화면, 제출 서비스, Supabase 테이블 INSERT 정책, 첨부 파일 업로드 정책은 모두
+`site_settings`의 `application_open` 값을 기준으로 동작합니다. 현재는 `false`로 비활성화되어 있습니다.
+배포 전에 `supabase/migrations/202611300001_disable_applications.sql`을 적용해야
+직접 Data API 요청과 Storage 업로드도 함께 차단됩니다.
+
+추후 신청을 다시 열 때에는 Supabase SQL Editor에서 다음 값 하나만 변경합니다.
+
+```sql
+update public.site_settings
+set enabled = true,
+    updated_at = now()
+where key = 'application_open';
+```
+
+다시 닫을 때에는 `enabled = false`로 변경합니다.
 
 신청서 입력 항목을 모두 실제 컬럼으로 저장하려면 아래 SQL을 적용합니다.
 

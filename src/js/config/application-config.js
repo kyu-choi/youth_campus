@@ -3,6 +3,8 @@ window.CheongchunCampus.config = window.CheongchunCampus.config || {};
 
 window.CheongchunCampus.config.applicationForm = {
   title: "[청춘 캠퍼스 소개팅 신청서]",
+  closedTitle: "현재 신청 기간이 아닙니다",
+  closedMessage: "신청이 다시 시작되면 홈페이지에서 안내드리겠습니다.",
   description:
     "청춘 캠퍼스 소개팅 신청을 위한 기본 정보와 선호 내용을 작성해주세요.",
   privacyText:

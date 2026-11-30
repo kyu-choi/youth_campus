@@ -16,12 +16,15 @@ function isInstagramUrl(url) {
 
 window.CheongchunCampus.ui.renderQuickLinks = function renderQuickLinks(
   quickLinks,
-  elements
+  elements,
+  applicationOpen
 ) {
   elements.linkList.replaceChildren();
 
   quickLinks.forEach(({ id, label, url, featured }) => {
-    const isDisabled = !url || isInstagramUrl(url);
+    const isApplicationLink = id === "application" || url === "#application-form";
+    const isDisabled =
+      !url || isInstagramUrl(url) || (isApplicationLink && !applicationOpen);
     const link = document.createElement(isDisabled ? "span" : "a");
     const labelText = document.createElement("strong");
     const isInternalAnchor = !isDisabled && url.startsWith("#");
@@ -41,7 +44,10 @@ window.CheongchunCampus.ui.renderQuickLinks = function renderQuickLinks(
       }
     }
 
-    labelText.textContent = label;
+    labelText.textContent =
+      isApplicationLink && !applicationOpen
+        ? "현재 신청 기간이 아닙니다"
+        : label;
 
     if (isInternalAnchor) {
       link.addEventListener("click", (event) => {

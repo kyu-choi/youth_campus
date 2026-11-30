@@ -69,6 +69,9 @@
   - `score`
   - `admin_note`
   - `created_at`
+- `site_settings`
+  - 공개 기능 상태 설정
+  - `application_open`: 소개팅 신청 화면, 신규 신청 INSERT, 첨부 파일 업로드를 함께 제어
 
 현재 필요한 SQL은 아래 순서입니다.
 
@@ -86,6 +89,8 @@
    - 신청유형/연락처 재확인 컬럼 삭제
 7. `migrations/202605070002_remove_review_status_and_limit_matching_status.sql`
    - 기존 검토 컬럼 삭제, 매칭상태를 1:1 카톡 소개팅에만 허용
+8. `migrations/202611300001_disable_applications.sql`
+   - 소개팅 신청 상태 설정을 만들고 신규 신청 및 공개 파일 업로드 RLS 정책에 연결
 
 새 Supabase 프로젝트라면 4번은 실행해도 되고 생략해도 됩니다.
 이미 예전 SQL을 실행해서 View나 `application_matches`가 보인다면 4번을 실행하면 정리됩니다.
@@ -93,6 +98,15 @@
 첨부 파일은 `application-files` Storage bucket에 저장하고, 각 파일의 bucket/path/name/size/type은
 `application_submissions.employment_files`, `application_submissions.profile_photos`에 저장합니다.
 `payload.uploaded_files`는 기존 데이터 호환용으로만 남깁니다.
+
+소개팅 신청 재개 시에는 아래 설정 한 값만 변경합니다.
+
+```sql
+update public.site_settings
+set enabled = true,
+    updated_at = now()
+where key = 'application_open';
+```
 
 ## 신청자 관리 흐름
 

@@ -6,9 +6,12 @@ window.CheongchunCampus.services.submitApplication =
     const { supabaseConfig } = window.CheongchunCampus.config;
     const client = window.CheongchunCampus.services.getSupabaseClient();
 
+    if (!(await window.CheongchunCampus.services.isApplicationOpen())) {
+      throw new Error("현재 신청 기간이 아닙니다.");
+    }
+
     if (!client) {
-      console.info("Supabase disabled. Application payload:", payload, filesByField);
-      return { stored: false };
+      throw new Error("신청 서비스를 확인할 수 없습니다.");
     }
 
     const payloadWithFiles = {
@@ -70,6 +73,36 @@ window.CheongchunCampus.services.submitApplication =
     }
 
     return { stored: true };
+  };
+
+window.CheongchunCampus.services.isApplicationOpen =
+  async function isApplicationOpen() {
+    const { supabaseConfig } = window.CheongchunCampus.config;
+    const client = window.CheongchunCampus.services.getSupabaseClient();
+
+    if (!client) {
+      return false;
+    }
+
+    try {
+      const { data, error } = await client
+        .from(supabaseConfig.siteSettingsTable)
+        .select("enabled")
+        .eq("key", "application_open")
+        .maybeSingle();
+
+      if (error) {
+        throw error;
+      }
+
+      return data?.enabled === true;
+    } catch (error) {
+      console.warn(
+        "Application availability check failed. Closing applications.",
+        error
+      );
+      return false;
+    }
   };
 
 window.CheongchunCampus.services.getApplicationDates =

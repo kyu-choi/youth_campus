@@ -2,8 +2,29 @@ window.CheongchunCampus = window.CheongchunCampus || {};
 window.CheongchunCampus.ui = window.CheongchunCampus.ui || {};
 
 window.CheongchunCampus.ui.renderApplicationForm =
-  function renderApplicationForm(config, mount) {
+  function renderApplicationForm(config, mount, applicationOpen) {
     if (!mount) {
+      return;
+    }
+
+    if (!applicationOpen) {
+      const section = document.createElement("section");
+      const title = document.createElement("h2");
+      const message = document.createElement("p");
+      const homeButton = document.createElement("button");
+
+      section.className = "application-card application-complete";
+      title.className = "application-title";
+      title.textContent = config.closedTitle;
+      message.className = "application-description";
+      message.textContent = config.closedMessage;
+      homeButton.className = "application-back";
+      homeButton.type = "button";
+      homeButton.dataset.homeButton = "";
+      homeButton.textContent = "홈으로 돌아가기";
+
+      section.append(title, message, homeButton);
+      mount.replaceChildren(section);
       return;
     }
 
