@@ -1,144 +1,69 @@
-# Supabase 구조 안내
+# Supabase 개발 안내
 
-향후 Supabase CLI를 붙일 때 기본적으로 확장할 위치를 미리 분리해 둔 폴더입니다.
+이 디렉터리는 청춘캠퍼스의 PostgreSQL/RLS/Storage migration과 향후 Edge Function을 관리합니다. 현재 운영 DB에는 실제 데이터가 있고 로컬 migration history와 운영 migration history가 일치하지 않으므로 기존 SQL을 일괄 재실행하면 안 됩니다.
 
-## 폴더 용도
+상세 현재/목표 설계는 [`docs/DATABASE_DESIGN.md`](../docs/DATABASE_DESIGN.md), 보안 문제는 [`docs/SECURITY_AUDIT.md`](../docs/SECURITY_AUDIT.md)를 참조합니다.
 
-- `migrations/`: 테이블 생성, 인덱스, 시드용 SQL 마이그레이션
-- `functions/`: Edge Functions 또는 서버 측 비즈니스 로직
+## 디렉터리
 
-## 프론트 연결 위치
+- `migrations/`: 과거 스키마, policy, data update SQL
+- `functions/`: 현재 배포된 repository Edge Function 없음
+- `.temp/`: Supabase CLI 생성 metadata. Git 추적 대상이 아님
 
-- 브라우저 쪽 설정: `src/js/config/supabase-config.js`
-- 브라우저 쪽 조회 로직: `src/js/services/campus-content-service.js`
+## 브라우저 연결
 
-## 추천 데이터 모델
+- 설정: `public/src/js/config/supabase-config.js`
+- client factory: `public/src/js/services/supabase-client.js`
+- 신청/후기 data flow: `public/src/js/services/`
+- 관리자 page controller: `public/src/js/pages/`
 
-- `landing_content`
-  - `hero_title`
-  - `hero_subtitle`
-  - `instagram_label`
-  - `instagram_badge`
-  - `instagram_url`
-  - `contact_prefix`
-  - `contact_link_label`
-  - `contact_url`
-  - `contact_suffix`
-  - `is_active`
-- `landing_links`
-  - `id`
-  - `label`
-  - `url`
-  - `sort_order`
-  - `is_active`
-- `application_submissions`
-  - 신청자 입력 정보 전체를 실제 컬럼으로 저장하는 메인 테이블
-  - 관리자 웹페이지도 이 테이블만 읽고 수정
-  - `name`
-  - `phone`
-  - `applicant_name`
-  - `applicant_phone`
-  - `kakao_id`
-  - `gender`
-  - `birth_year`
-  - `region`
-  - `school`
-  - `major`
-  - `residence`
-  - `job`
-  - `height`
-  - `weight`
-  - `smoking`
-  - `program_type`
-  - `preferred_date`
-  - `companion_name`
-  - `preferred_age`
-  - `avoided_age`
-  - `avoided_person`
-  - `ideal_type`
-  - `self_intro`
-  - `drink`
-  - `drink_temperature`
-  - `employment_files`
-  - `profile_photos`
-  - `payload` (기존 데이터 호환/백업용 JSON)
-  - `payment_status` (`unpaid`, `deposit_paid`, `paid`, `refunded`, `waived`)
-  - `matching_status` (`unmatched`, `candidate`, `matched`, `notified`, `cancelled`, 1:1 카톡 소개팅만 사용)
-  - `match_group`
-  - `matched_with`
-  - `score`
-  - `admin_note`
-  - `created_at`
-- `site_settings`
-  - 공개 기능 상태 설정
-  - `application_open`: 소개팅 신청 화면, 신규 신청 INSERT, 첨부 파일 업로드를 함께 제어
+브라우저에는 publishable key만 사용합니다. service-role/secret key를 HTML, JavaScript, 문서, 로그에 저장하지 않습니다.
 
-현재 필요한 SQL은 아래 순서입니다.
+## 현재 주요 객체
 
-1. `migrations/202604260001_application_submissions.sql`
-   - 신청 데이터 테이블과 파일 업로드 버킷 생성
-2. `migrations/202604270005_simplify_application_submissions.sql`
-   - 신청서 입력 항목을 모두 `application_submissions` 실제 컬럼으로 추가
-3. `migrations/202604270003_admin_access_policies.sql`
-   - 관리자 로그인 이메일 테이블, 관리자 확인 함수, RLS 정책 생성
-4. `migrations/202604270006_drop_unused_admin_views.sql`
-   - 예전에 만든 View와 별도 매칭 테이블이 있다면 삭제
-5. `migrations/202604270007_update_application_content.sql`
-   - 카카오톡 채널 URL과 기존 5월 2일 일정 값을 최신 내용으로 보정
-6. `migrations/202605070001_drop_reapplication_fields.sql`
-   - 신청유형/연락처 재확인 컬럼 삭제
-7. `migrations/202605070002_remove_review_status_and_limit_matching_status.sql`
-   - 기존 검토 컬럼 삭제, 매칭상태를 1:1 카톡 소개팅에만 허용
-8. `migrations/202611300001_disable_applications.sql`
-   - 소개팅 신청 상태 설정을 만들고 신규 신청 및 공개 파일 업로드 RLS 정책에 연결
+- tables: `application_submissions`, `review_submissions`, `event_participants`, `dates`, `admin_users`, `site_settings`
+- views: `event_participant_public`, `review_event_dates`
+- bucket: private `application-files`
+- functions: `is_application_admin`, `delete_expired_rejected_submissions`, `rls_auto_enable`
+- setting: `site_settings.application_open`
 
-새 Supabase 프로젝트라면 4번은 실행해도 되고 생략해도 됩니다.
-이미 예전 SQL을 실행해서 View나 `application_matches`가 보인다면 4번을 실행하면 정리됩니다.
+## 신청 중단
 
-첨부 파일은 `application-files` Storage bucket에 저장하고, 각 파일의 bucket/path/name/size/type은
-`application_submissions.employment_files`, `application_submissions.profile_photos`에 저장합니다.
-`payload.uploaded_files`는 기존 데이터 호환용으로만 남깁니다.
+현재 `application_open=false`이며 다음을 함께 제어합니다.
 
-소개팅 신청 재개 시에는 아래 설정 한 값만 변경합니다.
+- 랜딩 신청 버튼과 직접 신청 화면
+- application table의 anon/authenticated INSERT
+- `application-files`의 일반 사용자 upload
 
-```sql
-update public.site_settings
-set enabled = true,
-    updated_at = now()
-where key = 'application_open';
-```
+`202611300001_disable_applications.sql`의 RESTRICTIVE 정책을 제거하거나 permissive 정책만 추가해 우회하지 않습니다. 공개 입력 보안 개선과 역할별 검증이 끝나기 전에는 setting을 true로 변경하지 않습니다.
 
-## 신청자 관리 흐름
+## Migration 원칙
 
-1. 웹 신청서는 `application_submissions`의 실제 컬럼에 저장됩니다.
-2. 관리자 웹페이지는 `application_submissions`만 읽어서 목록, 상세, 요약을 표시합니다.
-3. 관리자는 필요하면 `payment_status`, `score`, `admin_note`를 채웁니다.
-4. 1:1 매칭 확정 시 남녀 신청자 양쪽의 `matching_status`, `match_group`, `matched_with`를 업데이트합니다.
+1. 운영 schema/policy/grant/function metadata를 읽기 전용으로 확인합니다.
+2. 운영 schema-only baseline과 로컬 예상 schema의 drift를 기록합니다.
+3. 실제 개인정보를 development branch에 복사하지 않습니다.
+4. 기존 migration을 수정하지 않고 새 forward migration을 생성합니다.
+5. Supabase CLI version과 `supabase --help`를 확인합니다. CLI v3는 local-first 동작입니다.
+6. 격리 branch/project에서 migration, advisor, anon/authenticated/admin contract를 검증합니다.
+7. destructive change나 production 적용은 별도 승인 후 진행합니다.
 
-## 관리자 웹페이지
+로컬 SQL에는 column/table/view drop과 운영 데이터 update가 포함되어 있습니다. 파일명이 순서형이라고 해서 새 환경이나 운영 환경에 전부 실행하지 않습니다.
 
-`admin.html`을 열면 Supabase Dashboard에 들어가지 않고도 신청자 확인, 입금 상태 변경, 메모 저장, 남녀 1:1 매칭 저장을 할 수 있습니다.
-관리자 웹페이지는 단순화 이후 `application_submissions` 테이블만 읽고 수정합니다.
+## 보안 원칙
 
-관리자 페이지를 쓰려면 Supabase에서 먼저 아래 순서로 설정해야 합니다.
+- public/exposed table은 RLS와 최소 GRANT를 함께 검토합니다.
+- `TO authenticated`는 authorization이 아니므로 관리자/소유자 조건이 필요합니다.
+- SECURITY DEFINER는 고정 search_path, 내부 authorization, PUBLIC EXECUTE 철회를 요구합니다.
+- View는 기본적으로 owner 권한으로 base RLS를 우회할 수 있습니다.
+- Storage policy는 bucket scope, MIME/size, ownership, lifecycle을 함께 검증합니다.
+- 이름, 전화, 카카오 ID, 사진, 신청/후기 payload를 조회하거나 migration 로그에 남기지 않습니다.
 
-1. Supabase Authentication에서 관리자 계정을 이메일/비밀번호로 생성합니다.
-2. SQL Editor에서 위 마이그레이션을 순서대로 실행합니다.
-3. `admin_users` 테이블에 관리자 이메일을 등록합니다.
+## 현재 알려진 drift와 보안 과제
 
-```sql
-insert into public.admin_users (email, name)
-values ('관리자이메일@example.com', '관리자')
-on conflict (email) do update
-set is_active = true,
-    name = excluded.name;
-```
+- 운영 migration history는 비어 있지만 로컬에는 16개 SQL이 있습니다.
+- 로컬의 `religion` 컬럼과 matching status CHECK는 운영 metadata에서 확인되지 않습니다.
+- 운영에는 로컬 이력만으로 설명되지 않는 넓은 GRANT와 `rls_auto_enable` event trigger가 있습니다.
+- 공개 참가자 View와 후기 INSERT 정책은 Phase 1 개선 대상입니다.
+- 탈락 신청 삭제 함수의 공개 실행 권한과 DB/Storage 보존 불일치를 해결해야 합니다.
 
-관리자 화면에서 가능한 작업:
-
-- 신청자 전체 목록 조회와 이름/학교/연락처/카카오톡 검색
-- 일정, 성별, 입금상태, 1:1 매칭상태별 필터링
-- 표 헤더 클릭 정렬
-- 신청자 상세 정보와 첨부파일 확인
-- 입금상태, 1:1 매칭상태, 점수, 매칭 그룹, 관리자 메모 저장
-- 남성 1명과 여성 1명을 선택해 `application_submissions`에 매칭 상태 저장
+이번 repository 구조화 작업은 SQL, 운영 schema, policy, Auth, Storage를 변경하지 않습니다.

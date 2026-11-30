@@ -1,108 +1,86 @@
-# 청춘 캠퍼스
+# 청춘캠퍼스
 
-정적 랜딩 페이지를 유지하면서, 나중에 Supabase 백엔드를 붙이기 쉽게 구조를 분리해 둔 프로젝트입니다.
+대학생 소개팅 프로그램의 공개 안내, 신청, 참가자 운영, 후기와 매칭 관리를 지원하는 정적 웹 프로젝트입니다.
 
-브라우저에서 `index.html`을 바로 열어도 동작하도록, 빌드 도구 없이 `defer` 스크립트 순서 기반으로 구성했습니다.
-기본 템플릿은 모바일 웹 우선 기준으로 작성했고, 큰 화면에서는 점진적으로 확장되도록 스타일을 분리했습니다.
+현재 홈페이지와 관리자·후기 기능은 유지되고 있으며, 신규 소개팅 신청은 `site_settings.application_open=false`와 RLS/Storage 정책으로 임시 중단되어 있습니다.
 
-## 현재 수정 포인트
+## 기술 스택
 
-- 랜딩 문구, 인스타그램 주소, 버튼 문구와 링크: `src/js/config/site-config.js`
-- Supabase 연결 정보와 테이블명: `src/js/config/supabase-config.js`
-- 소개팅 신청 활성화 여부: Supabase `site_settings` 테이블의 `application_open`
-- 관리자 신청자 확인/매칭 페이지: `admin.html`
-- 디자인 토큰과 페이지 스타일: `src/styles/`
+- HTML / CSS / Vanilla JavaScript
+- Supabase PostgreSQL / Auth / Storage
+- Cloudflare Pages
+- Supabase JS v2 CDN
 
-## 디렉터리 구조
+빌드 도구나 package dependency 없이 HTML의 `defer` script 순서로 실행됩니다.
+
+## 주요 페이지
+
+- `public/index.html`: 랜딩, 소개팅 안내, 신청 상태, 정보/문의
+- `public/review.html`: 행사 후기 및 애프터 선택
+- `public/admin.html`: 신청·결제·선정·참가자·1:1 매칭 관리
+- `public/review-admin.html`: 후기, 득표, 선택 흐름, 상호 선택 관리
+
+## 로컬 실행
+
+파일 직접 열기보다 repository root에서 로컬 HTTP server를 사용합니다.
+
+```powershell
+python -m http.server 8080 --directory public
+```
+
+브라우저에서 `http://localhost:8080/`을 열고 네 페이지와 개발자 도구 console을 확인합니다. 운영 Supabase에 연결된 설정이므로 실제 제출·관리자 변경은 테스트하지 않습니다.
+
+## Repository 구조
 
 ```text
 .
-|-- index.html
-|-- README.md
-|-- src
-|   |-- js
-|   |   |-- config
-|   |   |   |-- site-config.js
-|   |   |   `-- supabase-config.js
-|   |   |-- dom
-|   |   |   `-- landing-elements.js
-|   |   |-- services
-|   |   |   |-- campus-content-service.js
-|   |   |   `-- supabase-client.js
-|   |   |-- ui
-|   |   |   |-- render-contact.js
-|   |   |   |-- render-hero.js
-|   |   |   |-- render-instagram.js
-|   |   |   `-- render-quick-links.js
-|   |   `-- main.js
-|   `-- styles
-|       |-- base.css
-|       |-- components.css
-|       |-- landing.css
-|       |-- main.css
-|       `-- tokens.css
-`-- supabase
-    |-- functions
-    |   `-- .gitkeep
-    |-- migrations
-    |   `-- .gitkeep
-    `-- README.md
+├── AGENTS.md
+├── public/
+│   ├── *.html
+│   ├── instagram.svg
+│   └── src/
+│       ├── assets/
+│       ├── styles/
+│       └── js/
+├── docs/
+└── supabase/migrations/
 ```
 
-## Supabase 연결 흐름
+`public/`만 웹 배포 대상이며 설계 문서, SQL, 내부 자료는 외부에 유지합니다.
 
-1. 현재는 `site-config.js`의 정적 데이터를 먼저 렌더링합니다.
-2. 이후 `supabase-config.js`에서 `enabled`, `url`, `anonKey`를 채우고 Supabase 클라이언트를 연결하면 `campus-content-service.js`가 DB 데이터를 먼저 읽습니다.
-3. DB 조회 실패 시에는 자동으로 정적 데이터로 돌아가도록 구성해 두었습니다.
+## 개발 시작
 
-## 관리자 페이지
+1. [AGENTS.md](AGENTS.md)를 읽습니다.
+2. 작업 범위에 맞는 설계 문서를 확인합니다.
+3. 기존 코드와 운영 metadata 차이를 확인한 뒤 작은 변경으로 작업합니다.
+4. `git diff --check`, 참조 경로, 네 페이지 smoke test를 수행합니다.
 
-`admin.html`에서 신청자 목록 확인, 상세 정보 조회, 상태/메모 저장, 남녀 1:1 매칭 저장을 할 수 있습니다.
+## 설계 문서
 
-사용 전 Supabase에서 필요한 작업:
+- [통합 기획지침](docs/PROJECT_GUIDELINES.md)
+- [시스템 아키텍처](docs/SYSTEM_ARCHITECTURE.md)
+- [데이터베이스 설계](docs/DATABASE_DESIGN.md)
+- [보안 감사](docs/SECURITY_AUDIT.md)
+- [프로젝트 감사](docs/PROJECT_AUDIT.md)
+- [리팩토링 계획](docs/REFACTORING_PLAN.md)
 
-1. `supabase/migrations`의 SQL을 순서대로 실행합니다.
-2. Supabase Authentication에서 관리자 이메일 계정을 만듭니다.
-3. `admin_users` 테이블에 관리자 이메일을 추가합니다.
+## Supabase 주의사항
 
-```sql
-insert into public.admin_users (email, name)
-values ('관리자이메일@example.com', '관리자')
-on conflict (email) do update
-set is_active = true,
-    name = excluded.name;
-```
+- 브라우저에는 publishable key만 둡니다.
+- 운영 DB와 로컬 migration history가 일치하지 않으므로 기존 SQL을 일괄 재실행하지 않습니다.
+- 운영 변경 전 schema baseline, RLS/GRANT, 역할별 contract를 격리 환경에서 검증합니다.
+- 실제 개인정보 행과 Storage 파일을 개발·문서화 목적으로 조회하지 않습니다.
 
-관리자 페이지는 `application_submissions` 테이블만 읽고 수정합니다.
-검색, 필터, 정렬, 상태 배지, 요약 카드, 입금상태/매칭상태/메모 수정, 남녀 매칭 저장을 지원합니다.
+## 배포
 
-## 소개팅 신청 활성화
+Cloudflare Pages Dashboard에서 Build output directory를 `public`, Production branch를 `main`으로 설정합니다. 저장소에는 원격 설정 파일이 없으므로 Preview 검증 후 사용자가 직접 변경합니다.
 
-신청 화면, 제출 서비스, Supabase 테이블 INSERT 정책, 첨부 파일 업로드 정책은 모두
-`site_settings`의 `application_open` 값을 기준으로 동작합니다. 현재는 `false`로 비활성화되어 있습니다.
-배포 전에 `supabase/migrations/202611300001_disable_applications.sql`을 적용해야
-직접 Data API 요청과 Storage 업로드도 함께 차단됩니다.
+배포 전 최소 확인 항목:
 
-추후 신청을 다시 열 때에는 Supabase SQL Editor에서 다음 값 하나만 변경합니다.
+- 랜딩과 정보 페이지 정상 표시
+- 신청 버튼과 직접 `#application-form` 접근이 닫힘 상태 유지
+- 후기/관리자 페이지 script와 asset 200 응답
+- PC/모바일 layout
+- `git diff --check`와 의도하지 않은 배포 파일 여부
 
-```sql
-update public.site_settings
-set enabled = true,
-    updated_at = now()
-where key = 'application_open';
-```
-
-다시 닫을 때에는 `enabled = false`로 변경합니다.
-
-신청서 입력 항목을 모두 실제 컬럼으로 저장하려면 아래 SQL을 적용합니다.
-
-- `supabase/migrations/202604270005_simplify_application_submissions.sql`
-
-기존에 만든 보기용 View와 별도 매칭 테이블을 정리하려면 아래 SQL을 적용합니다.
-
-- `supabase/migrations/202604270006_drop_unused_admin_views.sql`
-
-## 추천 테이블 예시
-
-- `landing_content`: 히어로 문구, 인스타그램 문구, 문의 문구처럼 페이지 공통 텍스트 저장
-- `landing_links`: 버튼 라벨, URL, 정렬 순서, 노출 여부 저장
+Git commit/push와 원격 Supabase/Cloudflare 변경은 명시적인 승인 후에만 수행합니다.
