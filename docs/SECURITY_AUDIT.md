@@ -167,12 +167,6 @@ storage.objects INSERT for application-files
 
 이번 문서는 취약성 분석만 수행했으며 원격 정책, 권한, Auth, Storage, 데이터는 변경하지 않았다.
 
-## 7. Production Phase 1-1 적용 후 확인(2026-12-01)
-
-사용자 최종 승인으로 원본 migration 한 파일을 적용하고 postflight를 통과했다. Advisor는 View ERROR2→0, WARN6→4(공개 RPC anon1/authenticated1·관리자 판별 authenticated1·leaked password protection1)다. invoker·함수 effective EXECUTE·column allowlist·관리자 RLS·false/4정책을 metadata로 확인했다. 실제 개인정보 조회·운영 JWT 쓰기 시험은 하지 않았다.
-
-후기 본인 인증·payload/파일 검증·Storage lifecycle·관리자 UUID/MFA와 계정 회수 등은 남아 있다. 프런트 배포와 검증 결과는 [Phase 보고서](PHASE1_1_ACCESS_PRIVACY.md)를 따른다.
-
 ## 6. Phase 1-1 로컬 개선 및 잔여 위험
 
 | 발견 | 로컬 개선 / 운영 적용 후 기대 | 현재 운영 상태 |
@@ -194,3 +188,9 @@ storage.objects INSERT for application-files
 최종 검증에서 공개 RPC에 행사 관계 일치 조건이 없고 참가번호가 자유 text라는 추가 위험을 확인했다. 최종 SQL에 신청/참가자 date_id 일치와 `남자 N번`/`여자 N번`(1~999) 형식 제한을 추가했다. 형식 밖 개인정보는 공개하지 않으며 기존 데이터는 변경하지 않는다. 운영 호환성은 사용자 실행 집계 8개 카운트 0을 근거로 현재 전처리가 불필요하다고 판단한다. 현재 활성 selected 대상이 없으므로 미래 번호·행사 관계 호환성을 보증하지 않는다. 행 번호와 UUID의 외부 연결 가능성, 후기 사칭 위험은 남아 있다. guard는 실제 정책 정의/역할, Storage RLS와 owner 등을 검사하고 postflight는 전체 column ACL/PUBLIC EXECUTE를 확인한다.
 
 사용자 승인으로 독립 DEV에 baseline과 최종 Phase 1-1을 적용하고 실제 Auth 로그인/refresh, 사용자 JWT PostgREST/Storage/signed URL, Chrome 관리자 상태 저장/participant UPSERT/후기 상호 매칭을 통과했다. DEV Security Advisor는 ERROR 0, 의도된 definer WARN 2종(총 3건), private sentinel의 RLS deny-all INFO 1건이다. 익명/일반 사용자 cleanup EXECUTE=false는 effective privilege로 확인했고 삭제 함수를 수동 호출하지 않았다. 실패한 테스트 도구의 필수 선택/기본 필터 처리를 보완했으며 제품·정책·guard는 완화하지 않았다. 테스트 계정/파일은 정리하고 성공 실행의 합성 DB fixture만 유지했다. 운영은 미적용이며 별도 승인·최신 preflight·백업/배포 확인 후 진행할 수 있다. 상세 결과·잔여 위험·명령은 기존 [Phase 1-1 보고서](PHASE1_1_ACCESS_PRIVACY.md)의 최신 DEV 절을 따른다.
+
+## 7. Production Phase 1-1 적용 후 확인(2026-12-01)
+
+사용자 최종 승인으로 원본 migration 한 파일을 적용하고 postflight를 통과했다. Advisor는 View ERROR2→0, WARN6→4(공개 RPC anon1/authenticated1·관리자 판별 authenticated1·leaked password protection1)다. invoker·함수 effective EXECUTE·column allowlist·관리자 RLS·false/4정책을 metadata로 확인했다. 실제 개인정보 조회·운영 JWT 쓰기 시험은 하지 않았다.
+
+후기 본인 인증·payload/파일 검증·Storage lifecycle·관리자 UUID/MFA와 계정 회수 등은 남아 있다. 프런트 배포와 검증 결과는 [Phase 보고서](PHASE1_1_ACCESS_PRIVACY.md)를 따른다.

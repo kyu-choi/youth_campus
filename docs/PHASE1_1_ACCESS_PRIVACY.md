@@ -4,7 +4,7 @@
 
 2026-11-30, 기준 커밋 `7ddf63ae5dd515712f8a9036cbca9c0fbd860aee`에서 작업했다. 시작 시 작업 트리는 깨끗했다. 사용자가 기준 Production 배포 정상 완료를 확인한 상태다. repository의 `public/` 배포 구조, 기술 스택, HTML script 순서, CSS/디자인, Cloudflare 설정을 유지했다.
 
-**Production DB에 2026-12-01 07:33:36 KST 최종 Phase 1-1 migration을 COMMIT했고 preflight·postflight를 통과했다.** 사용자에게 수동 백업의 한계와 이후 변경 가능성을 설명하고 최종 진행 승인을 받은 뒤 적용했다. Security Advisor는 ERROR 2→0, WARN 6→4다. 프런트 배포는 DB 검증 성공 후 진행하며 실제 결과는 10절의 최신 Production 반영 기록을 따른다. 앞의 DEV·사전 준비·백업 절에서 “미적용/미실행”으로 적은 문장은 당시 시점의 기록이다. 기존 행/파일·신청 중단·cron은 유지했고 개인정보 조회·테스트 데이터 생성·삭제 함수 실행·실제 복구는 하지 않았다.
+**Production DB와 검증된 Phase 1-1 프런트엔드를 운영에 반영했다.** 2026-12-01 07:33:36 KST DB COMMIT·preflight/postflight 성공 후 release commit `7870ef4`를 push했고 07:37:39 KST Cloudflare Pages 성공을 확인했다. Security Advisor는 ERROR 2→0, WARN 6→4다. 네 페이지·신청 중단·새 RPC·정적 파일 일치·내부 자료 비노출을 읽기 전용으로 확인했다. 실제 관리자 로그인/업무 데이터 읽기는 사용자 확인 필요다. 10절의 최신 Production 결과를 기준으로 하며 앞의 “미적용/미실행”은 당시 기록이다. 개인정보 조회·테스트 데이터 생성·삭제 함수 실행·실제 복구·신청 활성화는 하지 않았다.
 
 초기 메타데이터 조사에서는 운영 `application_open` 행을 다시 읽지 않았으나 이후 승인된 운영 preflight와 백업 config guard가 **false**를 실제 검증했다. 신규 migration도 적용 시 false가 아니면 중단한다. 기존 application/Storage RESTRICTIVE 정책 4개의 이름·role·조건을 재확인했으며 변경하지 않았다.
 
@@ -673,6 +673,29 @@ manifest SHA256: `be89738332195dfda2211f1154e6d7fff04584cfa45d97d80b1e2035e6d536
 - 적용 후 추가 metadata 조회에서 history table의 존재를 가정한 SELECT가 42P01로 실패했다. 읽기 전용 조회였고 migration 실패가 아니다. 존재 여부 조회로 부재를 확인했으며 history를 생성/repair하거나 SQL을 재적용하지 않았다.
 
 운영에서 INSERT/UPDATE·Auth 계정/파일 생성·개인정보 조회를 하지 않았다. 일반 사용자의 관리자 상태 변경 차단은 운영 postflight의 ACL/RLS metadata와 기존 실제 DEV 역할 검증 근거이며 운영 JWT 쓰기 시험은 미실행이다. 다음 단계는 승인된36파일만 선별 commit/push → 기존 Pages public 배포 → 새 HTML/JS·화면/네트워크·cache·내부 자료 비노출 확인이다. 야간 분석19문서·실패 테스트4개는 stage/commit에서 제외한다.
+
+### Production 프런트 배포·최종 확인(2026-12-01)
+
+- release commit: [`7870ef45cac133818f28f586165ce7f403289565`](https://github.com/kyu-choi/youth_campus/commit/7870ef45cac133818f28f586165ce7f403289565). 명시한36파일만 stage/commit/push했다. 최초 staged whitespace 검사에서 SQL 자료4개의 EOF 빈 줄을 발견해 commit/push를 멈추고 그 빈 줄만 정리한 뒤 통과했다. 최종 운영 migration SHA/guard/권한 조건은 바뀌지 않았고 재적용도 하지 않았다. 정리한 파일은 DEV baseline·SQL test baseline·preflight·postflight이며 본문은 동일하다.
+- Cloudflare Pages: [release 배포](https://dash.cloudflare.com/?to=/ccb79525802594bd979e5ba34e9cb4b9/pages/view/youth-campus/39ebe9aa-9ab0-44fb-842c-51c71bea6e28) completed/success, 07:37:39 KST. 기존 main/public 경로를 사용했고 Cloudflare 설정·redirect/header/Auth URL은 변경하지 않았다. 운영 주소는 [youth-campus.pages.dev](https://youth-campus.pages.dev/)다.
+
+| 실제 수행한 확인 | 결과 / 한계 |
+|---|---|
+| 홈페이지·review.html·admin.html·review-admin.html | 모두 HTTP200·정상 bootstrap, 브라우저 pageerror0. 관리자 로그인 화면 로딩만 확인했고 실제 계정 인증/업무 데이터 읽기는 미실행 |
+| 소개팅 신청 | application_open=false·4 RESTRICTIVE 정책 metadata 유지. 브라우저 닫힘 안내·입력란0·직접 #application-form 닫힘 확인. 운영 INSERT/업로드 거부 쓰기 시험은 하지 않음 |
+| 신규 공개 RPC | 실제 서비스의 get_review_participants에 존재하지 않는 00000000-0000-0000-0000-000000000000만 전달해 [] 확인. 실제 참가자·개인정보는 조회하지 않음 |
+| 민감 View 접근 | 익명 HEAD/select=id/limit=0가 HTTP401. 응답 행 본문은 읽지 않음. 실제 일반/관리 JWT 행 접근은 기존 DEV 근거이며 운영 시험 아님 |
+| 새 HTML·JS·운영 설정 | index/review HTML·변경 JS3개·supabase-config 총6파일 HTTP200, 줄바꿈 정규화 후 로컬 검증본과 동일. DEV 설정·secret 혼입 없음 |
+| 내부 자료 비노출 | AGENTS/README/Phase 문서/migration/.temp/project-ref/.git/config 요청6개 모두 HTTP200이지만 홈페이지와 바이트가 같은 SPA fallback. 내부 원문을 반환하지 않음. 404라고 보고하지 않음 |
+| 기존 초록색 로고 | 운영 홈페이지 screenshot과 DOM 확인에서 기존 이미지 로고 없음. 현재 텍스트 타이틀과 기존 공개 디자인 유지 |
+| Console/Network | 실행 예외0·예상 밖 HTTP 오류0. 기존 landing_content/landing_links의 404 각1건, 정적 fallback 경고1건·SDK 경고2건 관찰. Console/Network 오류 전체0으로 보고하지 않으며 해당 기존 경로·일반 버그는 수정하지 않음 |
+| cache·열린 탭 | HTML/JS 응답 public,max-age=0,must-revalidate와 phase1-1-final URL 확인. 구 View는 거부되므로 오래 열린 구 후기 탭은 강력 새로고침 필요. 사용자의 실제 기존 탭·과거 배포 URL/지역별 CDN cache는 미검증 |
+
+브라우저는 새 익명 context에서 실행했고 Storage·비허용 쓰기 요청은 차단하도록 구성했다. 실제 비허용 요청 발생0, Auth/데이터/파일 쓰기0이다. 실제 관리자 로그인·읽기는 사용자가 평상시 업무 범위에서 직접 확인해야 한다. 운영 행/파일 개수·내용 대조나 실제 후기 제출은 하지 않았으며 데이터 보존은 DML 없는 migration·기존 합성 보존 검증을 근거로 한다.
+
+잔여 위험은 후기 본인/동일 행사/동의 검증과 직접 INSERT·스팸, 신청 payload/파일 metadata 검증, Storage MIME/lifecycle·보존 matrix, 관리자 UUID/MFA/회수와 leaked password protection, 기존 기능 버그·CDN/세션 경계다. Advisor ERROR0이 이 문제들의 해결을 뜻하지 않는다. Phase1-2 시작 전 사용자가 DEC-06의 자격/발급·전달/만료·철회/재발급·회복·재제출과 필요한 DEC-05의 순위/중복/매칭 반영을 결정해야 한다. 일반 회원제는 선택한 모델에 필요한 때만 추가 검토한다. 이번에는 다음 Phase 구현이나 자동 절전을 실행하지 않았다.
+
+이 결과 기록은 별도 문서 commit으로 반영한다. 해당 commit은 public tree를 바꾸지 않으며 같은 정적 산출물의 Pages 성공과 remote main 일치를 마지막으로 확인한다. 야간 분석19문서·실패 재현4테스트는 원문/해시를 보존한 채 별도 후속 작업으로 남긴다.
 
 ## 11. 신규 마이그레이션 SQL 전체
 

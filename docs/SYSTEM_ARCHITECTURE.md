@@ -121,7 +121,7 @@ flowchart TD
 
 ## 6. 기능별 현재 경계
 
-Phase 1-1의 로컬 변경은 공개 후기의 참가자 조회를 기존 View에서 `get_review_participants(p_date_id)` RPC로 전환한다. **운영은 아직 기존 경로**다. 적용 후 RPC는 참가자 ID/번호/성별만 반환하며, 개인정보는 기존 관리자 `application_submissions`/`review_submissions` 조회와 invoker 관리자 View 경로에 남는다. 신규 후기의 타인 개인정보 snapshot과 reviewer_submission_id는 생성하지 않는다. 관리자 화면은 기존 후기/신청 원본을 계속 사용하며 번호 기반 매칭 로직은 유지한다. 상세 계약과 배포 호환 조건은 [Phase 1-1 보고서](PHASE1_1_ACCESS_PRIVACY.md)를 참조한다.
+Phase 1-1은 2026-12-01 Production DB와 public 프런트에 반영했다. 공개 후기의 참가자 조회는 기존 View 대신 `get_review_participants(p_date_id)` RPC를 사용한다. RPC는 참가자 ID/번호/성별만 반환하며 개인정보는 기존 관리자 `application_submissions`/`review_submissions` 조회와 invoker 관리자 View 경로에 남는다. 신규 후기의 타인 개인정보 snapshot과 reviewer_submission_id는 생성하지 않는다. 관리자 화면은 기존 후기/신청 원본과 번호 기반 매칭 로직을 유지한다. 본인 인증은 미구현이며 상세 계약·배포/미검증 결과는 [Phase 1-1 보고서](PHASE1_1_ACCESS_PRIVACY.md)를 따른다.
 
 | 기능 | 관련 코드 | DB/외부 경계 |
 |---|---|---|

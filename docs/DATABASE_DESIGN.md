@@ -552,12 +552,6 @@ Phase 4에서 다음은 결과를 count만 반환하도록 수행한다.
 
 운영 적용 전 최종 검증에서 migration의 guard를 보강했다. 전체 대상 RLS 정책 manifest(조건/role/명령/permissive), storage.objects RLS, owner/overload/role elevation, View 정의, cron, service_role 전제를 검사하며 false 설정 행을 FOR SHARE로 잠근다. 적용 후에는 모든 대상 컬럼의 SELECT/INSERT/UPDATE 상한과 PUBLIC/상속 EXECUTE까지 확인한다. 과거 16개 SQL은 수정하지 않았다. 기존 PostgreSQL/PostgREST 검증에 더해 사용자 승인 DEV에서 실제 Auth/Storage/Chrome 통합을 통과했다. 최신 실행 결과와 운영 적용 후 확인 범위는 Phase 보고서의 최신 DEV 절을 기준으로 한다.
 
-## 12. Production Phase 1-1 반영(2026-12-01)
-
-사용자 최종 승인 후 검증된 단일 migration을 COMMIT하고 preflight/postflight를 통과했다. 업무 테이블6개·컬럼110개·제약18개·index26개와 기존 행/파일을 보존했다. 두 View는 invoker이며 민감 participant View의 익명 접근을 철회했다. 공개 `get_review_participants(uuid)`는 id/participant_number/gender만 반환하고 활성·선정·같은 행사·안전한 번호 조건을 검증한다.
-
-cleanup은 invoker로 전환하고 PUBLIC/anon/authenticated EXECUTE를 철회했다. rls_auto_enable의 웹/service_role EXECUTE도 철회했다. table/column 권한·관리자 RLS·PUBLIC 상속은 운영 postflight로 확인했다. application_open=false·신청 차단4정책·cron을 유지했고 migration history는 생성/수정하지 않았다. Advisor ERROR0/WARN4다. 후기 인증·서버 payload 검증·회원/정규화/Storage lifecycle은 미구현이다. 프런트 배포와 실제 확인 결과는 [Phase 보고서](PHASE1_1_ACCESS_PRIVACY.md)를 따른다.
-
 ## 11. 독립 DEV baseline(2026-11-30 당시 DEV 적용 완료·운영 적용 전)
 
 - PROD `zvyjsibehrbpcmeztkln`: PostgreSQL 17.6, 현재 6개 테이블/110개 실제 테이블 컬럼, View 2개, 함수 3개, 제약 18개, 인덱스 26개, 관련 정책 20개. migration history는 빈 목록이다. 이번에도 실제 행·사진·파일은 읽지 않았다.
@@ -568,3 +562,9 @@ cleanup은 invoker로 전환하고 PUBLIC/anon/authenticated EXECUTE를 철회�
 - baseline은 DEV private identity sentinel과 application_open=false 설정만 seed한다. 실제 DEV pg_cron extension/job을 생성하며 production과 같은 postgres owner/`20 3 * * *`/cleanup command로 guard를 충족한다. scheduler는 DEV 데이터만 대상으로 하고 만료 rejected fixture는 만들지 않는다. 수동 cleanup 실행은 테스트에 포함하지 않는다.
 - 운영 집계는 사용자가 실행하여 카운트 8개가 모두 0이었다고 보고했다. 별도 전처리는 하지 않는다. 현재 활성 selected 대상이 없다는 한계가 있어 미래 번호·행사 관계 호환성은 계속 검증한다.
 - sentinel/기존 preflight 통과 → 기존 최종 migration 한 파일 → postflight를 실제 DEV에서 통과했다. guard 제거·RLS 완화는 없었다. DEV history는 `20261130144608 youth_campus_dev_baseline`, `20261130144729 phase1_1_access_privacy`이며 운영 history는 변경하지 않았다. 실제 Auth/Storage 및 브라우저 결과·잔여 제한은 Phase 보고서의 최신 DEV 검증 절을 따른다.
+
+## 12. Production Phase 1-1 반영(2026-12-01)
+
+사용자 최종 승인 후 검증된 단일 migration을 COMMIT하고 preflight/postflight를 통과했다. 업무 테이블6개·컬럼110개·제약18개·index26개와 기존 행/파일을 보존했다. 두 View는 invoker이며 민감 participant View의 익명 접근을 철회했다. 공개 `get_review_participants(uuid)`는 id/participant_number/gender만 반환하고 활성·선정·같은 행사·안전한 번호 조건을 검증한다.
+
+cleanup은 invoker로 전환하고 PUBLIC/anon/authenticated EXECUTE를 철회했다. rls_auto_enable의 웹/service_role EXECUTE도 철회했다. table/column 권한·관리자 RLS·PUBLIC 상속은 운영 postflight로 확인했다. application_open=false·신청 차단4정책·cron을 유지했고 migration history는 생성/수정하지 않았다. Advisor ERROR0/WARN4다. 후기 인증·서버 payload 검증·회원/정규화/Storage lifecycle은 미구현이다. 프런트 배포와 실제 확인 결과는 [Phase 보고서](PHASE1_1_ACCESS_PRIVACY.md)를 따른다.

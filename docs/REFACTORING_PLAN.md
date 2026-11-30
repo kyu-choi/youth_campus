@@ -189,10 +189,6 @@
 
 초기 감사 이후 page entry를 분류하고 review inline bootstrap을 page 파일로 이동했다. repository 구조화 마무리 단계에서는 정적 배포 파일을 `public/`로 분리하고 `supabase/.temp`의 Git 추적을 해제했다. business logic, 기존 SQL, DB 데이터/정책, Cloudflare 원격 설정, Git 이력은 변경하지 않았으며 commit/push도 수행하지 않는다.
 
-## 11. 운영 반영 재개 결과(2026-12-01)
-
-백업 한계와 이후 변경 가능성에 대한 사용자 최종 승인 후 Phase 1-1 단일 SQL을 COMMIT했다. native preflight/migration/postflight 종료0, Advisor ERROR0/WARN4다. 기존16개 SQL·history·DEV baseline을 운영에 실행하지 않았다. 프런트 release와 최종 검증은 [Phase 보고서](PHASE1_1_ACCESS_PRIVACY.md)를 따른다. 야간 분석의 일반 버그·정책·리팩토링을 이번 배포에 구현하지 않으며 Phase 1-2는 사용자 결정과 별도 승인 후 진행한다.
-
 ## 10. Phase 1-1 인계 상태와 다음 범위
 
 - 완료(로컬): 운영 catalog/ACL/cron metadata 재조사, 새 forward SQL, 공개 최소 participant RPC, 후기·신청 호환 수정, 적용/containment 절차, 역할별 합성 데이터 테스트.
@@ -204,3 +200,7 @@
 - Production 승인 후 사전 점검(2026-12-01 KST): 대상/DEV SQL 원문 동일성·public 설정·운영 preflight·GitHub push dry-run 확인 완료. 사용자가 필수로 지정한 운영 백업·복구 가능 여부가 아직 확인되지 않아 운영 DB 적용/commit/push/신규 Cloudflare 배포는 시작하지 않았다. 최신 gate와 적용 전 Advisor 결과는 Phase 보고서에 기록했다.
 - 수동 백업 준비: 사용자 확인으로 Production Free/자동 백업 없음. 공식 체크섬을 검증한 Windows native PostgreSQL 17.12 client를 ignored cache에 준비하고 버전/옵션 실행만 확인했다. repo 밖의 비공개 백업 경로·전체 DB/Auth/role/config 범위·Storage 원본 제외·무결성 검사와 보호된 복구 검증 절차를 기존 Phase 보고서에 정리했다. 실제 export는 별도 경로/범위 승인 전 금지이며 백업 생성·복구 검증 전에는 운영 migration을 진행하지 않는다.
 - 승인된 수동 백업 완료(2026-12-01 KST): 사용자 지정 외부 경로에 DB/Auth custom archive와 role/config·검증 자료 총 11개를 저장했다. native 명령 7개 종료 코드 0, 목록/전체 읽기·hash 재검증·예상 DATA 항목 누락 0건, 사용자+SYSTEM ACL을 모든 파일에서 확인했다. 저장 암호화는 미검증이며 실제 복구는 하지 않았다. 보존 재검토 기한은 2026-12-08 01:25:53 KST(기존 삭제 의무 우선), 자동 파기는 없다. 사용자의 최신 범위에 따라 운영 migration/restore/commit/push/Cloudflare 변경은 하지 않고 백업 결과 검토를 기다린다.
+
+## 11. 운영 반영 재개 결과(2026-12-01)
+
+백업 한계와 이후 변경 가능성에 대한 사용자 최종 승인 후 Phase 1-1 단일 SQL을 COMMIT했다. native preflight/migration/postflight 종료0, Advisor ERROR0/WARN4다. 이어 release commit 7870ef4의 Cloudflare Pages 성공과 네 화면·신청 닫힘·신규 RPC·정적 파일/내부 자료 검증을 완료했다. 실제 관리자 계정 로그인/읽기·사용자 기존 탭은 미검증이다. 기존16개 SQL·history·DEV baseline을 운영에 실행하지 않았다. 상세 결과는 [Phase 보고서](PHASE1_1_ACCESS_PRIVACY.md)를 따른다. 야간 분석의 일반 버그·정책·리팩토링을 구현하지 않았으며 Phase 1-2는 사용자 결정과 별도 승인 후 진행한다.
